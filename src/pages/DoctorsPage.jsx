@@ -1,5 +1,6 @@
 import React, { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useAnalytics, useDoctors } from '../context/AnalyticsContext.jsx';
+import { useAdmin } from '../context/AdminContext.jsx';
 import { useWorkCounts } from '../context/useWorkCounts.js';
 import { Card, DataNotes, EmptyState, NotRecorded, PageLayout } from '../ui/index.js';
 import { STATS_START } from '../data/constants.js';
@@ -56,6 +57,26 @@ function useClinicColumn(ds) {
 }
 
 /**
+ * The "Functions" column's state: how many functions each person has set otherwise than the specialty gives (the
+ * doctors list's `featuresChanged`, then what this page saved — the list itself is not reloaded for it). Null in
+ * the demo (no server to save to): then the column is left out.
+ */
+function useFeaturesColumn(ds) {
+  const { client, isDemo } = useAdmin();
+  const [saved, setSaved] = useState(() => new Map());
+  const onSaved = useCallback((pid, n) => setSaved((before) => new Map(before).set(pid, n)), []);
+  return useMemo(() => {
+    if (isDemo || !client) return null;
+    const changedOf = (pid) => {
+      if (saved.has(pid)) return saved.get(pid);
+      const n = ds?.doctors?.get?.(pid)?.featuresChanged;
+      return Number.isFinite(n) ? n : null;
+    };
+    return { client, changedOf, onSaved };
+  }, [isDemo, client, saved, ds, onSaved]);
+}
+
+/**
  * How many doctors of the scope have Dr. Filler counts in the period but are not in the "Active" view (no request
  * in it, e.g. Dr. Filler Express only): the table says so and offers "All".
  */
@@ -84,6 +105,7 @@ export default function DoctorsPage() {
   const { dataset: ds } = useAnalytics();
   const toggle = useInternalToggle();
   const clinicColumn = useClinicColumn(ds);
+  const featuresColumn = useFeaturesColumn(ds);
   const [creditPid, setCreditPid] = useState(null);
   const creditsCard = useRef(null);
   const addCreditsFor = useCallback((pid) => {
@@ -137,6 +159,7 @@ export default function DoctorsPage() {
               toggle={toggle}
               onAddCredits={addCreditsFor}
               clinic={clinicColumn}
+              features={featuresColumn}
               work={work}
               period={period}
               moreWithCounts={moreWithCounts}

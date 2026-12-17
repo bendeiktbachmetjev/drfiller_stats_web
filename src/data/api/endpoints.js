@@ -13,6 +13,8 @@ export const ROUTES = Object.freeze({
   grants: '/grants',
   // What every person did with Dr. Filler (counts by pid), for one period: GET ?from&to like /usage
   workCounts: '/work-counts',
+  // The list of Dr. Filler functions a person can have, with who has each by default: GET
+  features: '/features',
 });
 
 /** @param {string} pid @returns {string} '/doctors/:pid/email' (email mode click or list) */
@@ -21,6 +23,12 @@ export const doctorEmailRoute = (pid) => `/doctors/${encodeURIComponent(pid)}/em
 /** @param {string} month 'YYYY-MM' @returns {string} '/costs-monthly/:month' */
 export const costsMonthRoute = (month) => `/costs-monthly/${encodeURIComponent(month)}`;
 
+
+/**
+ * @param {string} pid @returns {string} '/doctors/:pid/features' — the person's functions: GET, and
+ * PUT { features: { id: true | false | null } } (null = as their specialty gives)
+ */
+export const doctorFeaturesRoute = (pid) => `/doctors/${encodeURIComponent(pid)}/features`;
 
 /** @param {string} pid @returns {string} '/doctors/:pid/credits' (POST { credits, note }) */
 export const doctorCreditsRoute = (pid) => `/doctors/${encodeURIComponent(pid)}/credits`;

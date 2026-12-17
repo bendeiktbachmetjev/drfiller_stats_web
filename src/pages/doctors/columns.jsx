@@ -6,6 +6,7 @@ import { fmt } from '../../format/format.js';
 import { doctorName } from '../../format/items.js';
 import { personButtons, personMainButtons, workCountsOf } from '../../data/normalize/workCounts.js';
 import ButtonsCell from './ButtonsCell.jsx';
+import FeaturesCell from './FeaturesCell.jsx';
 
 const DAY_MS = 86400000;
 const SPECIALTY_MAX = 22;
@@ -205,7 +206,7 @@ function workColumns(work, nameOf) {
  * Columns of the Doctors table (§4.8), in the owner's order (06.11.2026): Doctor · Type · (Specialty) · With us
  * since · Last active · Forms · Credits left (with its "+") · Recording · (Recording counter) · History summaries ·
  * Costs · (Costs per month · Share of costs) · Income · Result · the Dr. Filler counts (Buttons, Main buttons …
- * Services, then the nine rarer ones) · Mine / test · Clinic. Brackets = `defaultHidden` (unticked in "Columns" until chosen). "Columns"
+ * Services, then the nine rarer ones) · Mine / test · Functions · Clinic. Brackets = `defaultHidden` (unticked in "Columns" until chosen). "Columns"
  * and the CSV list them in this order; `group` names their part of "Columns" (main, work, account).
  * Phone priorities: p1 = the card lines (Last active, Costs, Income, Result, Buttons, Main buttons); p2 and p3 sit behind
  * "More details". The Doctor column is pinned while the table scrolls sideways (`sticky`).
@@ -218,8 +219,9 @@ function workColumns(work, nameOf) {
  *   onAddCredits: the "+" in "Credits left" (left out without it)
  *   clinic: the "Clinic" column (left out while the clinic list is not loaded)
  *   work: the period's Dr. Filler counts (useWorkCounts); without it the Dr. Filler columns show "…"
+ *   features: the "Functions" column (left out in the demo): { client, changedOf(pid) → number|null, onSaved(pid, n) }
  */
-export function doctorColumns({ ds, rows, emailMode, emails, onReveal, busy, onToggle, showMonth, allColumns, onAddCredits, clinic = null, work = null }) {
+export function doctorColumns({ ds, rows, emailMode, emails, onReveal, busy, onToggle, showMonth, allColumns, onAddCredits, clinic = null, work = null, features = null }) {
   const revealed = new Map([...emails].filter(([, state]) => state.email).map(([pid, state]) => [pid, state.email]));
   const nameOf = (row) => doctorName(ds, row.pid, revealed);
   const doctorOf = (row) => {
@@ -303,6 +305,24 @@ export function doctorColumns({ ds, rows, emailMode, emails, onReveal, busy, onT
       ),
     },
   ];
+  if (features) {
+    // Which Dr. Filler functions the person has (the owner, 17.12.2026): by specialty, or as set here
+    columns.push({
+      key: 'features',
+      header: t('doctors.col.features'),
+      title: t('doctors.col.features.title'),
+      type: 'node',
+      priority: 3,
+      group: 'account',
+      printHide: true,
+      sortValue: (row) => features.changedOf(row.pid) ?? -1,
+      render: (row) => {
+        const doctor = ds?.doctors?.get?.(row.pid);
+        if (!doctor?.exists?.auth) return <span className="text-ink-mute">{fmt.empty}</span>;
+        return <FeaturesCell pid={row.pid} name={nameOf(row)} changed={features.changedOf(row.pid)} client={features.client} onSaved={features.onSaved} />;
+      },
+    });
+  }
   if (clinic) {
     columns.push({
       key: 'clinic',

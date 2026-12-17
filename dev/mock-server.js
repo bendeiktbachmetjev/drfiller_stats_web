@@ -74,6 +74,45 @@ const state = {
   statsOff: null, // Set of pids who objected to work statistics (kept with the account, not the clinic)
   profiles: null, // Map pid → demo work profile (demoWork.js)
   pastMembers: null, // Map clinic id → Set of pids taken out (their work stays in the clinic's statistics)
+  features: new Map(), // pid → { [function id]: true|false } — the owner's marks (the backend keeps them in the profile)
+};
+
+// The Dr. Filler functions and who has each by default, as the backend's services/features.js (made-up labels
+// are fine here: the site shows what the server sends). A person without a specialty has everything.
+const FEATURE_GROUPS = { all: 'everyone', family: 'family doctor', nurse: 'nurse', cardio: 'cardiologist', endo: 'endocrinologist' };
+const FEATURES = [
+  ['express', ['family'], 'Express card in the calendar: prescriptions and extra functions'],
+  ['referral', ['all'], 'Express: referral'],
+  ['formNav', ['all'], 'Calendar and E027 under the form'],
+  ['services', ['family'], 'Services 1 and 3665 under the form'],
+  ['vaccine', ['all'], 'Vaccinations'],
+  ['skl', ['family', 'nurse'], 'Cardiovascular prevention programme'],
+  ['labs', ['all'], 'Lab results over time'],
+  ['preop', ['family', 'nurse'], 'Tests before an operation'],
+  ['echoHeart', ['nurse', 'cardio'], 'Heart echo form'],
+  ['echoThyroid', ['nurse', 'endo'], 'Thyroid echo form'],
+  ['anta', ['family'], 'Referral to the disability agency'],
+].map(([id, who, label]) => ({ id, who, label }));
+const groupsOfSpec = (spec) => {
+  const s = String(spec ?? '');
+  const doctor = /gydytoj|medicin|ligos|logij/i.test(s);
+  return [
+    /šeimos/i.test(s) && 'family',
+    !doctor && /slaug|akušer/i.test(s) && 'nurse',
+    /kardiolog/i.test(s) && 'cardio',
+    /endokrinolog/i.test(s) && 'endo',
+  ].filter(Boolean);
+};
+const featureDefault = (feature, spec) => !spec || feature.who.includes('all') || groupsOfSpec(spec).some((g) => feature.who.includes(g));
+/** GET /doctors/:pid/features as the backend answers it. */
+const featuresOf = (pid, spec) => {
+  const marks = state.features.get(pid) ?? {};
+  const items = FEATURES.map((f) => {
+    const byDefault = featureDefault(f, spec);
+    const override = typeof marks[f.id] === 'boolean' ? marks[f.id] : null;
+    return { id: f.id, label: f.label, who: f.who.slice(), byDefault, override, on: override ?? byDefault };
+  });
+  return { pid, specialization: spec ?? null, groups: groupsOfSpec(spec), changed: items.filter((i) => i.on !== i.byDefault).length, items };
 };
 
 const send = (res, status, body) => {
@@ -582,6 +621,28 @@ async function handle(req, res) {
     state.months.set(month, next);
     return ok(res, { month: next });
   }
+  const featuresMatch = /^\/doctors\/([^/]+)\/features$/.exec(route);
+  if (featuresMatch && (req.method === 'GET' || req.method === 'PUT')) {
+    const pid = decodeURIComponent(featuresMatch[1]);
+    const doctor = api.doctors.doctors.find((d) => d.pid === pid);
+    if (!PID_RE.test(pid) || !doctor || !doctor.exists?.auth) return fail(res, 404, 'NOT_FOUND', 'Unknown doctor');
+    clinicsState(api, nowMs);
+    const spec = state.specOf.has(pid) ? state.specOf.get(pid) : doctor.specialization;
+    if (req.method === 'PUT') {
+      const body = await readBody(req);
+      const patch = body && typeof body.features === 'object' && !Array.isArray(body.features) ? body.features : null;
+      const bad = patch ? Object.entries(patch).filter(([id, v]) => !FEATURES.some((f) => f.id === id) || (v !== true && v !== false && v !== null)).map(([id]) => id) : ['features'];
+      if (bad.length || !Object.keys(patch).length) return fail(res, 400, 'INVALID_BODY', `Invalid fields: ${bad.join(', ') || 'features'}`);
+      const marks = { ...(state.features.get(pid) ?? {}) };
+      Object.entries(patch).forEach(([id, v]) => {
+        const f = FEATURES.find((x) => x.id === id);
+        if (v === null || v === featureDefault(f, spec)) delete marks[id];
+        else marks[id] = v;
+      });
+      state.features.set(pid, marks);
+    }
+    return ok(res, featuresOf(pid, spec));
+  }
   const creditsMatch = /^\/doctors\/([^/]+)\/credits$/.exec(route);
   if (req.method === 'POST' && creditsMatch) {
     const pid = decodeURIComponent(creditsMatch[1]);
@@ -631,7 +692,8 @@ async function handle(req, res) {
       const doctors = api.doctors.doctors
         .map(withGrant)
         .map((d) => (marked.has(d.pid) && !d.internal ? { ...d, internal: true, internalSource: 'settings' } : d))
-        .map((d) => ({ ...d, clinicId: state.memberOf.get(d.pid) ?? null, specialization: state.specOf.has(d.pid) ? state.specOf.get(d.pid) : d.specialization }));
+        .map((d) => ({ ...d, clinicId: state.memberOf.get(d.pid) ?? null, specialization: state.specOf.has(d.pid) ? state.specOf.get(d.pid) : d.specialization }))
+        .map((d) => (d.exists?.auth ? { ...d, featuresChanged: featuresOf(d.pid, d.specialization).changed } : d));
       return ok(res, { ...api.doctors, doctors }, notes);
     }
     case route === '/doctors/emails':
@@ -666,6 +728,8 @@ async function handle(req, res) {
     }
     case route === '/settings':
       return ok(res, { settings: settingsNow() }, notes);
+    case route === '/features':
+      return ok(res, { features: FEATURES.map((f) => ({ id: f.id, label: f.label, who: f.who.slice() })), groups: { ...FEATURE_GROUPS } }, notes);
     case route === '/grants':
       return ok(res, { grants: state.grantList }, notes);
     default:

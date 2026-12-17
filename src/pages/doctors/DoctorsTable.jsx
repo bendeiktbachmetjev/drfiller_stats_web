@@ -76,11 +76,12 @@ function PlanLine({ data }) {
  *   onAddCredits?: (pid: string) => void,
  *   clinic?: { list: object[], busy: boolean, onChange: Function, message: { tone: string, text: string }|null } | null,
  *   work?: { status: string, counts: object|null, error: object|null } | null, period?: object|null,
+ *   features?: { client: object, changedOf: (pid: string) => number|null, onSaved: (pid: string, n: number) => void } | null,
  *   moreWithCounts?: number }} props
  *   work: useWorkCounts(); period: the page's period; moreWithCounts: doctors with Dr. Filler counts the "Active"
  *   view leaves out (no request in the period)
  */
-export default function DoctorsTable({ data, rows, ds, view, onView, search, onSearch, toggle, onAddCredits, clinic = null, work = null, period = null, moreWithCounts = 0 }) {
+export default function DoctorsTable({ data, rows, ds, view, onView, search, onSearch, toggle, onAddCredits, clinic = null, work = null, features = null, period = null, moreWithCounts = 0 }) {
   const { choice, kept, change } = useColumnChoice();
   const { emails, reveal } = useEmailReveal();
   const { printing } = usePrintMode();
@@ -96,8 +97,9 @@ export default function DoctorsTable({ data, rows, ds, view, onView, search, onS
         onAddCredits,
         clinic,
         work,
+        features,
       }),
-    [ds, rows, emailMode, emails, reveal, toggle.busy, toggle.toggle, data, onAddCredits, clinic, work],
+    [ds, rows, emailMode, emails, reveal, toggle.busy, toggle.toggle, data, onAddCredits, clinic, work, features],
   );
   const columns = useMemo(() => {
     const shown = new Set(shownKeys(allColumns, choice));

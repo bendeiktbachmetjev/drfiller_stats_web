@@ -360,7 +360,21 @@ SCHEMAS.doctor = obj({
   inferredPacks: nullable(obj({ pack250: int, pack600: int, pack1500: int })),
   internal: bool, internalSource: nullable(oneOf(['settings', 'env', 'profile'])),
   clinicId: opt(nullable(match(CLINIC_ID_RE))),
+  // how many functions the owner set otherwise than the specialty gives (servers since 2026-12-17)
+  featuresChanged: opt(int),
 });
+
+/**
+ * GET /doctors/:pid/features and the answer of its PUT → DoctorFeaturesApi:
+ *   { pid, specialization: string|null, groups: string[], changed: int,
+ *     items: [{ id, label, who: string[], byDefault: bool, override: bool|null, on: bool }] }
+ * `groups`: the person's (family, nurse, cardio, endo …) by their specialty; `who`: the groups that have the
+ * function by default ('all' = everyone); `override`: the owner's mark, null = as the specialty gives.
+ * GET /features → { features: [{ id, label, who }], groups: { id: label } }.
+ */
+SCHEMAS.featureItem = obj({ id: str, label: str, who: arr(str), byDefault: bool, override: nullable(bool), on: bool });
+SCHEMAS.doctorFeatures = obj({ pid: match(PID_RE), specialization: nullable(str), groups: arr(str), changed: int, items: arr(SCHEMAS.featureItem) });
+SCHEMAS.featureCatalogue = obj({ features: arr(obj({ id: str, label: str, who: arr(str) })), groups: rec(str) });
 
 SCHEMAS.doctors = obj({
   counts: obj({ auth: int, creditDocs: int, profiles: int }),
@@ -682,6 +696,8 @@ export const ROUTE_SCHEMAS = Object.freeze({
   clinicWork: 'clinicWork',
   grants: 'grants',
   workCounts: 'workCounts',
+  features: 'featureCatalogue',
+  doctorFeatures: 'doctorFeatures',
 });
 
 /**

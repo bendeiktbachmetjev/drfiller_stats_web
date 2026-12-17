@@ -215,6 +215,7 @@ export const COPY = {
   'doctors.features.reset': 'Back to the specialty',
   'doctors.features.resetAria': '{label}: back to what the specialty gives',
   'doctors.features.allReset': 'All by specialty',
+  'doctors.features.allOn': 'All on',
   'doctors.features.save': 'Save',
   'doctors.features.cancel': 'Close',
   'doctors.features.saved': 'Saved. The person’s Dr. Filler shows it the next time it loads their profile.',

@@ -32,5 +32,8 @@ export function patchOf(items, draft) {
 /** The draft that puts every box back to what the specialty gives. */
 export const allDefaultDraft = (items) => Object.fromEntries(items.map((item) => [item.id, item.byDefault]));
 
+/** The draft that ticks every box (the owner's own account: every function). */
+export const allOnDraft = (items) => Object.fromEntries(items.map((item) => [item.id, true]));
+
 /** How many boxes differ from the specialty with this draft. */
 export const changedCount = (items, draft) => items.filter((item) => changedOf(item, draft)).length;

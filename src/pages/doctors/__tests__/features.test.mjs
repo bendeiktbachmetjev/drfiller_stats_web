@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../../../data/api/contract.js';
-import { allDefaultDraft, changedCount, changedOf, patchOf, tickedOf } from '../features.js';
+import { allDefaultDraft, allOnDraft, changedCount, changedOf, patchOf, tickedOf } from '../features.js';
 
 // The "Functions" window of the Doctors table: what a box shows, what Save sends, and the mock's answers in the
 // contract's shapes (GET /features, GET / PUT /doctors/:pid/features, featuresChanged in /doctors).
@@ -23,6 +23,7 @@ test('Save sends only the boxes changed in the window: back to the specialty as 
   assert.equal(changedCount(items, { b: true, d: true }), 3);
   assert.equal(changedCount(items, allDefaultDraft(items)), 0);
   assert.deepEqual(patchOf(items, allDefaultDraft(items)), { c: null });
+  assert.deepEqual(patchOf(items, allOnDraft(items)), { b: true, c: null, d: true }, 'all on: what is on by the specialty goes back to it');
 });
 
 const MOCK = fileURLToPath(new URL('../../../../dev/mock-server.js', import.meta.url));

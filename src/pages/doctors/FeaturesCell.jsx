@@ -6,7 +6,7 @@ import { has, t } from '../../copy/index.js';
 import { fmt } from '../../format/format.js';
 import { doctorFeaturesRoute } from '../../data/api/endpoints.js';
 import { reasonOf } from '../clinics/reason.js';
-import { allDefaultDraft, changedCount, changedOf, patchOf, tickedOf } from './features.js';
+import { allDefaultDraft, allOnDraft, changedCount, changedOf, patchOf, tickedOf } from './features.js';
 
 const RING = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const PILL = `relative inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors after:absolute after:-inset-1.5 print:hidden ${RING}`;
@@ -175,10 +175,15 @@ export default function FeaturesCell({ pid, name, changed, client, onSaved }) {
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <button type="button" disabled={busy || !load.data || nowChanged === 0} onClick={() => setDraft(allDefaultDraft(items))} className={TEXT_BUTTON}>
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              {t('doctors.features.allReset')}
-            </button>
+            <span className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={busy || !load.data || nowChanged === 0} onClick={() => setDraft(allDefaultDraft(items))} className={TEXT_BUTTON}>
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                {t('doctors.features.allReset')}
+              </button>
+              <button type="button" disabled={busy || !load.data || items.every((i) => tickedOf(i, draft))} onClick={() => setDraft(allOnDraft(items))} className={TEXT_BUTTON}>
+                {t('doctors.features.allOn')}
+              </button>
+            </span>
             <span className="flex items-center gap-2">
               <button type="button" onClick={() => setOpen(false)} className={TEXT_BUTTON}>{t('doctors.features.cancel')}</button>
               <button type="button" disabled={busy || !dirty} onClick={save} className={SAVE_BUTTON}>{t('doctors.features.save')}</button>
